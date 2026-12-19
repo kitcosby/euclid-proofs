@@ -18,6 +18,8 @@ flowchart
     E4["R Theory proof work"]
     E5["GitHub readers"]
     E6["Local working tree"]
+    E7["Local Python / sympy"]
+    E8["Wolfram Language script (verify_P21.wl)"]
     subgraph BOUNDARY["Euclid proofs archive — system boundary"]
         SYS("Euclid proofs archive")
     end
@@ -25,7 +27,13 @@ flowchart
     E1 -->|"numeric check notes"| SYS
     E6 -->|"synced working tree"| SYS
     E2 -->|"numeric check results"| SYS
-    E3 -->|"nomic-embed-text embeddings"| SYS
+    E3 -->|"nomic-embed-text embeddings (ingest)"| SYS
+    SYS -->|"lookup query (search_elements.py)"| E3
+    E3 -->|"query-time nomic-embed-text embedding"| SYS
+    SYS -->|"P21 claim for verification"| E7
+    E7 -->|"exact symbolic check results (verify_P21.py)"| SYS
+    SYS -->|"P21 claim for verification"| E8
+    E8 -->|"exact symbolic check results (verify_P21.wl)"| SYS
     SYS -->|"lookup answers"| E4
     SYS -->|"published files and pages"| E5
 ```
@@ -40,6 +48,8 @@ flowchart
     E4["R Theory proof work"]
     E5["GitHub readers"]
     E6["Local working tree"]
+    E7["Local Python / sympy"]
+    E8["Wolfram Language script (verify_P21.wl)"]
     P1("1.0 Author proof files")
     P2("2.0 Maintain ledgers and claim evaluations")
     P3("3.0 Record numeric checks")
@@ -47,6 +57,7 @@ flowchart
     P5("5.0 Parse and embed Elements text")
     P6("6.0 Generate web pages")
     P7("7.0 Publish working tree to GitHub")
+    P8("8.0 Look up Elements (search_elements.py)")
     D1[("D1 Proof files")]
     D2[("D2 Claim ledgers")]
     D3[("D3 Trig claim evaluations")]
@@ -65,11 +76,19 @@ flowchart
     E2 -->|"check transcripts"| P3
     P3 -->|"session notes"| D6
     D1 -->|"book13 claim P21"| P4
+    P4 -->|"exact symbolic checks (verify_P21.py)"| E7
+    E7 -->|"verification result"| P4
+    P4 -->|"exact symbolic checks (verify_P21.wl)"| E8
+    E8 -->|"verification result"| P4
     P4 -->|"verification result"| E1
     D4 -->|"per-book English text"| P5
-    E3 -->|"nomic-embed-text embeddings"| P5
+    E3 -->|"nomic-embed-text embeddings (ingest, embed_elements.py)"| P5
     P5 -->|"chunks plus sqlite db"| D5
-    D5 -->|"lookup answers"| E4
+    E4 -->|"lookup query"| P8
+    P8 -->|"query text for embedding (search_elements.py)"| E3
+    E3 -->|"query-time nomic-embed-text embedding"| P8
+    D5 -->|"ranked chunks"| P8
+    P8 -->|"lookup answers"| E4
     D2 -->|"ledger rows"| P6
     D3 -->|"claim tables"| P6
     P6 -->|"html pages"| D7
@@ -204,11 +223,17 @@ checked across several transcripts. `CHUNKS_FTS` is the FTS5 index on the
   prove-what-we-can pass (P33/P34/P40/P44/C28/7.1.T2 → PROVED).
 - OBSERVED: root `README.md` now EXISTS (added `d8d2211a`, 2026-09-30;
   1,923 bytes) — the Sep 29 "No root README.md (404)" is stale. Its
-  contents table still claims "`docs/` | Architecture diagrams
-  (context, DFD, ERD)" — false until this doc lands. Its status line
+  contents table claims "`docs/` | Architecture diagrams
+  (context, DFD, ERD)" — true since this doc landed on
+  `kitcosby/euclid-proofs` (`7bc09a92`, 2026-12-08). Its status line
   says "493 PROVED / 32 CHECKED (per the 2026-09-29 MASTER_LEDGER
   correction)" — the 32 is the INCOMPLETE count; the ledger says
-  CHECKED 79. Its Related links now point at
+  CHECKED 79. That defect is still live on GitHub; it is FIXED in the
+  local `euclid_work/README.md` copy (restored verbatim from the live
+  repo 2026-12-08, blob `6f3a8841`, then the one status line
+  corrected), which now sits in the local tree alongside a verbatim
+  local `LICENSE` (blob `fdddb29a`) so a future tree-rebuild push
+  carries both instead of deleting them. Its Related links now point at
   `kitcosby/r-theory-rewrite` and `kitcosby/R-Theory` (corrected by
   `fbebc517`). `LICENSE` (Unlicense) added `89f05625`, 2026-10-13.
 - OBSERVED: `books/` still holds 22 proof files —
@@ -221,10 +246,13 @@ checked across several transcripts. `CHUNKS_FTS` is the FTS5 index on the
   error: the ledger now carries a dated 2026-09-28 correction note
   reconciling the original "478 − 2 + 16 = 492 / 34 − 1 + 0 = 33" to
   pre-repair bases 479 / 33 → 493 / 32. Two honest inconsistencies
-  REMAIN in the ledger itself, not adjudicated here: §3's heading reads
-  "INCOMPLETE (33)" while its list sums to 32 and the header totals say
-  32; and the header prose still says "All 21 files exist" while the
-  file counts 22.
+  remained in the ledger itself when this paragraph was first written:
+  §3's heading read "INCOMPLETE (33)" while its list sums to 32 and the
+  header totals say 32; and the header prose said "All 21 files exist"
+  while the file counts 22. BOTH FIXED 2026-12-08 in the local ledger:
+  §3's heading now reads "INCOMPLETE (32)" and the header prose now
+  reads "All 21 book files exist — 22 files counting the seed"
+  (verified against the file itself and the 22 files on disk).
 - OBSERVED: `ledger/` holds 13 per-book ledgers (`book1_ledger.md` …
   `book13_ledger.md`). `trig_proof/` holds 23 claim tables
   (`book0_claims.md` … `book22_claims.md`) with columns Claim |
@@ -245,7 +273,11 @@ checked across several transcripts. `CHUNKS_FTS` is the FTS5 index on the
   (lookup tool), `elements.db` (5,406,720 bytes binary in repo),
   `chunks.json` (1,200,474 bytes). README calls it "the standing source
   for Euclid lookups in R Theory extension-proof work" — grounding for
-  the `lookup answers` flow to `E4`.
+  the `lookup answers` flow to `E4`. Query-time embedding (added to the
+  diagrams 2026-12-18): `search_elements.py` line 19 also calls
+  `http://localhost:11434/api/embeddings` at lookup time to embed the
+  query; `embed_elements.py` line 25 is the separate ingest-time call.
+  Both flows are now drawn (ingest via `P5`, lookup via `P8`).
 - OBSERVED: `text/` holds 14 files — `book1.txt` … `book13.txt` plus
   `elements_full.txt` (3,399,607 bytes) — the Elements source text
   `P5` parses (D4).
@@ -257,7 +289,11 @@ checked across several transcripts. `CHUNKS_FTS` is the FTS5 index on the
   verification of P21 in `book13_proof.md` (Cauchy–Schwarz duration
   bound); docstring re-read 2026-12-08: exact symbolic checks (sympy),
   no sampling. The scripts print results to stdout; no persisted result
-  file was observed.
+  file was observed. Diagrammed 2026-12-18 as two distinct verification
+  actors — E7 Local Python / sympy (`verify_P21.py`) and E8 Wolfram
+  Language script (`verify_P21.wl`, a Wolfram Language script, NOT
+  WolframAlpha) — alongside E2 WolframAlpha, which covers only the
+  `wa_sessions/` numeric-check transcripts.
 - OBSERVED: `docs/build_pages.py` generates `docs/index.html`,
   `docs/book21/index.html`, `docs/book22/index.html` from claim data
   transcribed from `trig_proof/book21_claims.md` /
@@ -276,6 +312,19 @@ checked across several transcripts. `CHUNKS_FTS` is the FTS5 index on the
   `kitcosby/euclid-proofs`. INFERRED: as committed, the script would
   push to the old owner path, not this repo; the `P7` flow is modeled on
   the mechanism, not on a verified recent push.
+- UPDATE (2026-12-09): the two stale-owner defects above are FIXED in
+  the local tree (uncommitted; no push made — pushing remains Kit's
+  call). `push_to_github.py`'s `REPO` now reads
+  `"kitcosby/euclid-proofs"` (docstring likewise). `docs/build_pages.py`
+  now emits `kitcosby/euclid-proofs` links on branch `main` (was
+  `cosbykit-afk` + `master`), and the regenerated `docs/index.html`,
+  `docs/book21/index.html`, `docs/book22/index.html` differ from the
+  previous copies only in those links. The hand-maintained ledger
+  dashboard pages (`docs/ledger/index.html`,
+  `docs/ledger/books/index.html`) had the same stale owner in their
+  page links and in the raw/API URLs they fetch ledger data from;
+  all now read `kitcosby/euclid-proofs`. Verified: no `cosbykit-afk`
+  string remains anywhere under `docs/` except this historical note.
 - OBSERVED: `guide/` holds 6 reading-guide/note files
   (`creative-reason-guide.md`, `critique.md`, `draft_guide.md`,
   `notes_elements.md`, `notes_euclid_bio.md`, `notes_pedagogy.md`);
@@ -285,3 +334,18 @@ checked across several transcripts. `CHUNKS_FTS` is the FTS5 index on the
   `docs/` publishes HTML pages, but no reader activity was observed.
 - INFERRED: `P4` output flow "verification result" → Kit — the scripts
   exist and run, but no destination in the repo was observed.
+
+- UPDATE (2026-12-18, diagram rebuild, Wave 3): rebuilt in ERD → DFD →
+  context order, closing the three gaps from the 2026-12-18 context
+  diagram audit (Appendix C §3). (1) This file now carries the local
+  `euclid_work` version's resolved grounding — doc landed on GitHub
+  (`7bc09a92`, 2026-12-08), the two ledger inconsistencies FIXED locally
+  2026-12-08, and the stale-owner defects FIXED locally 2026-12-09 —
+  superseding the export/repo copy that presented all three as open.
+  (2) Verification actors E7 (Local Python / sympy) and E8 (Wolfram
+  Language script `verify_P21.wl`) added to the context and DFD.
+  (3) Query-time Ollama flow added to the context and DFD (`P8` lookup
+  via `search_elements.py`). ERD verified unchanged — no entity or
+  relationship is affected by gaps 2–3. The local `proofs/` directory
+  was checked against the published repo tree 2026-12-18 and is NOT in
+  the repo, so it is not diagrammed.
